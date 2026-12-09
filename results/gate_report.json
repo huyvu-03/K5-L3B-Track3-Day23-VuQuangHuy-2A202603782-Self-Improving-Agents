@@ -1,0 +1,85 @@
+{
+  "base_hash": "964ede15b100d6215f1234a16d2165c93deacaf6119de153417ed8f2e63e973c",
+  "cand_hash": "f7e99596b76cb81167764dd5727dbd34b0b24d513b8bcf3092871894901e4630",
+  "decision": "REJECT",
+  "exit_code": 1,
+  "lock_hash": "0786cdfb4b6d48490075d7f930cf6a05fe525361252ec1e8bf99b3a80b1d06f1",
+  "prereg_hash": "bc36f1224f4aef95bcb91edd1280ad5fb0d11705844737b6233e838aba30abee",
+  "reasons": [
+    "Số tác vụ protected hồi quy 1 > 0 (max_protected_broken)"
+  ],
+  "stats": {
+    "b": 7,
+    "base_tokens_per_task": 466.55,
+    "c": 2,
+    "c_protected": 1,
+    "cand_tokens_per_task": 517.825,
+    "ci_pp": [
+      0.0,
+      25.0
+    ],
+    "critical": 0,
+    "delta_pp": 12.5,
+    "flips": [
+      {
+        "direction": "b",
+        "family": "chunk",
+        "protected": false,
+        "task_id": "val-chunk-09ac7d7dec"
+      },
+      {
+        "direction": "b",
+        "family": "chunk",
+        "protected": false,
+        "task_id": "val-chunk-0cb759c88b"
+      },
+      {
+        "direction": "b",
+        "family": "chunk",
+        "protected": false,
+        "task_id": "val-chunk-3877a78313"
+      },
+      {
+        "direction": "b",
+        "family": "chunk",
+        "protected": false,
+        "task_id": "val-chunk-aca6163b3d"
+      },
+      {
+        "direction": "c",
+        "family": "normalize_name",
+        "protected": true,
+        "task_id": "val-normalize-name-3840694b19"
+      },
+      {
+        "direction": "c",
+        "family": "normalize_name",
+        "protected": false,
+        "task_id": "val-normalize-name-95239f00a4"
+      },
+      {
+        "direction": "b",
+        "family": "normalize_name",
+        "protected": false,
+        "task_id": "val-normalize-name-9e8f1ddaab"
+      },
+      {
+        "direction": "b",
+        "family": "parse_ts",
+        "protected": false,
+        "task_id": "val-parse-ts-8ddd7cdd5c"
+      },
+      {
+        "direction": "b",
+        "family": "round_money",
+        "protected": false,
+        "task_id": "val-round-money-a9c0827bec"
+      }
+    ],
+    "n": 40,
+    "n00": 13,
+    "n11": 18,
+    "p_value": 0.1796875,
+    "token_increase_pct": 10.990247561890472
+  }
+}
