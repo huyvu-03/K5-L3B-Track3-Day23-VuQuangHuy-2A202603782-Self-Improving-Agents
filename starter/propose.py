@@ -1,7 +1,11 @@
+import shutil
+from dataclasses import asdict
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 # Cho sẵn trong harness/proposals.py: schema Proposal, bộ đọc JSON nghiêm ngặt và
 # hàm ghi diff cùng metadata. Nên đọc trước khi viết hai hàm bên dưới.
+from harness.contracts import atomic_text, canonical
 from harness.proposals import Proposal, parse_proposal, write_candidate_record
 
 
@@ -19,7 +23,43 @@ def build_reflection_prompt(clusters: list[dict], config_dir: Path, max_cards: i
 
     Xem docs/GUIDE.md § CP3, docs/CONTRACTS.md § Proposer.
     """
-    raise NotImplementedError("TODO T3: build_reflection_prompt")
+    for cluster in clusters:
+        if cluster.get("split") != "dev" or any(
+            item.get("split", "dev") != "dev" for item in cluster.get("evidence", [])
+        ):
+            raise ValueError("Reflection accepts only dev evidence")
+
+    cards = []
+    event_fields = ("suite", "passed", "attempt", "failed_tags")
+    for cluster in clusters[:max(0, min(3, max_cards))]:
+        events = []
+        for item in cluster.get("evidence", []):
+            event = item["event"]
+            events.append({field: event[field] for field in event_fields if field in event})
+        cards.append({"key": cluster["key"], "count": len(cluster["task_ids"]), "events": events})
+
+    config_paths = [config_dir / "system_prompt.md", config_dir / "memory.jsonl"]
+    config_paths.extend(sorted(path for path in (config_dir / "skills").glob("*.md") if path.is_file()))
+    config = {
+        path.relative_to(config_dir).as_posix(): path.read_text(encoding="utf-8")
+        for path in config_paths
+    }
+    return [
+        {
+            "role": "system",
+            "content": (
+                "Use the supplied dev failure summaries and baseline configuration to propose "
+                "one targeted repair instruction grounded in the evidence. Return one JSON object "
+                "with change_type, target_file, content, target_cluster, hypothesis, "
+                "predicted_delta_pp, and predicted_token_change_pct. Use edit_prompt for "
+                "system_prompt.md, add_skill for a new Markdown file under skills/, or add_memory "
+                "for one to five JSONL objects in memory.jsonl. For edit_prompt, provide the full "
+                "replacement prompt. Express predicted_delta_pp in percentage points and "
+                "predicted_token_change_pct in percent."
+            ),
+        },
+        {"role": "user", "content": canonical({"split": "dev", "cards": cards, "config": config})},
+    ]
 
 
 def make_candidate(proposal: Proposal, base_dir: Path, out_dir: Path) -> Path:
@@ -36,4 +76,34 @@ def make_candidate(proposal: Proposal, base_dir: Path, out_dir: Path) -> Path:
 
     Xem docs/GUIDE.md § CP3, docs/CONTRACTS.md § Proposer.
     """
-    raise NotImplementedError("TODO T3: make_candidate")
+    proposal = parse_proposal(canonical(asdict(proposal)))
+    if out_dir.exists() or out_dir.is_symlink():
+        raise ValueError("Candidate path already exists")
+
+    target = base_dir / proposal.target_file
+    if target.is_symlink() or target.resolve() != base_dir.resolve() / proposal.target_file:
+        raise ValueError("Proposal target must be inside the baseline snapshot")
+    if proposal.change_type == "add_skill":
+        if target.exists():
+            raise ValueError("Skill already exists")
+        before = ""
+    else:
+        before = target.read_text(encoding="utf-8")
+
+    after = proposal.content.replace("\r\n", "\n").replace("\r", "\n")
+    if proposal.change_type == "add_memory":
+        separator = "\n" if before and not before.endswith("\n") else ""
+        after = before + separator + after.strip() + "\n"
+    if after == before:
+        raise ValueError("Proposal makes no change")
+
+    out_dir.parent.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=out_dir.parent) as temporary:
+        snapshot = Path(temporary) / "snapshot"
+        shutil.copytree(base_dir, snapshot, symlinks=True)
+        atomic_text(snapshot / proposal.target_file, after)
+        if out_dir.exists() or out_dir.is_symlink():
+            raise ValueError("Candidate path already exists")
+        snapshot.rename(out_dir)
+    write_candidate_record(out_dir, proposal, before, after)
+    return out_dir
