@@ -5,7 +5,7 @@
 | Mục | Ghi nhận |
 |---|---|
 | Mode và model thực dùng | _(điền)_ |
-| Lý do chọn ngưỡng trước val | _(điền)_ |
+| Lý do chọn ngưỡng trước val | Giữ ngưỡng khuyến nghị trong mẫu. Trên 40 cặp val, yêu cầu tăng ròng ít nhất 4 tác vụ (10 điểm phần trăm), chấp nhận tối đa 2 tác vụ hồi quy và không chấp nhận hồi quy protected hay lỗi critical. Giới hạn tăng token ở 20% để kiểm soát chi phí và yêu cầu smoke đạt 3/3 để kiểm tra bản đích. Báo cáo p-value và CI để thể hiện độ bất định trên tập val nhỏ, đồng thời dùng mức cải thiện thực tế và giới hạn hồi quy để quyết định, với alpha khai báo là 0,10 và không bật điều kiện ý nghĩa thống kê. |
 | Có dùng ứng viên mẫu hoặc sửa tay không | _(điền)_ |
 
 ## Bảng từ bằng chứng
