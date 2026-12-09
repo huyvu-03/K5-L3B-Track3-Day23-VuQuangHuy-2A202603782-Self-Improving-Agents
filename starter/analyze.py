@@ -1,4 +1,6 @@
+import json
 from dataclasses import dataclass
+from pathlib import Path
 
 
 class SplitError(ValueError):
@@ -23,7 +25,16 @@ def load_dev_trace(path: str) -> list[dict]:
 
     Xem docs/GUIDE.md § CP1, docs/CONTRACTS.md § Tác vụ và trace.
     """
-    raise NotImplementedError("TODO T1: load_dev_trace")
+    rows = []
+    with Path(path).open(encoding="utf-8") as trace:
+        for line_number, line in enumerate(trace, start=1):
+            if not line.strip():
+                continue
+            row = json.loads(line)
+            if not isinstance(row, dict) or row.get("split") != "dev":
+                raise SplitError(f"Expected a dev trace row on line {line_number}")
+            rows.append(row)
+    return rows
 
 
 def cluster_failures(rows: list[dict], min_size: int = 3) -> list[Cluster]:
@@ -38,4 +49,38 @@ def cluster_failures(rows: list[dict], min_size: int = 3) -> list[Cluster]:
 
     Xem docs/GUIDE.md § CP1, docs/CONTRACTS.md § Hàm học viên.
     """
-    raise NotImplementedError("TODO T1: cluster_failures")
+    if min_size < 1:
+        raise ValueError("min_size must be at least 1")
+
+    candidates: dict[tuple[str, str], Cluster] = {}
+    for row in rows:
+        if row.get("split") != "dev":
+            raise SplitError("Expected only dev trace rows")
+        tags = row.get("failed_tags", [])
+        if row["passed"] or not tags:
+            continue
+
+        key = f"{row['family']}:{tags[0]}"
+        group = (key, row.get("config_hash", ""))
+        cluster = candidates.setdefault(group, Cluster(key, [], []))
+        task_id = row["task_id"]
+        if task_id not in cluster.task_ids:
+            cluster.task_ids.append(task_id)
+        for event in row.get("events", []):
+            if event.get("type") == "test_result":
+                evidence = {"task_id": task_id, "split": "dev", "event": event}
+                if evidence not in cluster.evidence:
+                    cluster.evidence.append(evidence)
+
+    # The proposer looks up clusters by key, so keep the largest qualifying
+    # group for each key without pooling evidence from different configurations.
+    selected: dict[str, Cluster] = {}
+    for group in sorted(candidates):
+        cluster = candidates[group]
+        if len(cluster.task_ids) < min_size or len(cluster.evidence) < 2:
+            continue
+        previous = selected.get(cluster.key)
+        if previous is None or len(cluster.task_ids) > len(previous.task_ids):
+            cluster.task_ids.sort()
+            selected[cluster.key] = cluster
+    return list(selected.values())
